@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
         LinearLayout title=row();weight(title,text("Last 7 days",17,INK,true));title.addView(text("Tap a day",13,MUTED,false));root.addView(title);
         space(root,12);chart=new Chart();root.addView(chart,new LinearLayout.LayoutParams(-1,dp(118)));
         weekdays=row();root.addView(weekdays,new LinearLayout.LayoutParams(-1,-2));
-        TextView guide=text("Dashed line = daily goal",12,MUTED,false);guide.setGravity(Gravity.CENTER);root.addView(guide);
+        TextView guide=text("Dashed line = daily goal · history begins when tracking starts",12,MUTED,false);guide.setGravity(Gravity.CENTER);root.addView(guide);
         divider(root);
         LinearLayout metrics=row();LinearLayout a=col(),t=col();avg=metric();total=metric();a.addView(avg);a.addView(text("Daily average",13,MUTED,false));t.addView(total);t.addView(text("Last 7 days",13,MUTED,false));weight(metrics,a);
         View sep=new View(this);sep.setBackgroundColor(LINE);LinearLayout.LayoutParams sepP=new LinearLayout.LayoutParams(dp(1),dp(52));sepP.leftMargin=dp(14);sepP.rightMargin=dp(14);metrics.addView(sep,sepP);weight(metrics,t);root.addView(metrics);
@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("date",selected.toString());}
     private void toggleTracking(){
         if(StepStore.enabled(this)&&StepService.running){StepService.pause(this);refresh();return;}
-        if(StepService.find(this)==null){Toast.makeText(this,"No compatible hardware step sensor",Toast.LENGTH_LONG).show();return;}
+        if(StepService.find(this)==null){Toast.makeText(this,"No compatible motion or step sensor",Toast.LENGTH_LONG).show();return;}
         if(!StepService.allowed(this)){requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},20);return;}
         enableTracking();
     }
@@ -104,11 +104,11 @@ public final class MainActivity extends Activity {
         StringBuilder key=new StringBuilder(now.toString()).append('/').append(selected).append('/').append(goal);
         for(int i=0;i<7;i++){LocalDate d=earliest.plusDays(i);values[i]=StepStore.count(this,d);known[i]=StepStore.has(this,d);if(known[i]){days++;sum+=values[i];}if(selected.equals(d))selectedIndex=i;key.append('/').append(values[i]).append(known[i]);}
         if(!key.toString().equals(lastWeek)){lastWeek=key.toString();chart.setValues(values,known,goal,selectedIndex);weekdays.removeAllViews();
-            for(int i=0;i<7;i++){LocalDate d=earliest.plusDays(i);TextView label=text(d.format(shortFormat),12,i==selectedIndex?INK:MUTED,i==selectedIndex);label.setGravity(Gravity.CENTER);label.setContentDescription(d.format(dayFormat)+", "+(known[i]?fmt(values[i])+" steps":"no record"));label.setOnClickListener(v->select(d));label.setFocusable(true);label.setMinHeight(dp(44));weight(weekdays,label);}
+            for(int i=0;i<7;i++){LocalDate d=earliest.plusDays(i);TextView label=text(d.format(shortFormat)+"\n"+(known[i]?fmt(values[i]):"—"),12,i==selectedIndex?INK:MUTED,i==selectedIndex);label.setGravity(Gravity.CENTER);label.setContentDescription(d.format(dayFormat)+", "+(known[i]?fmt(values[i])+" steps":"no record"));label.setOnClickListener(v->select(d));label.setFocusable(true);label.setMinHeight(dp(44));weight(weekdays,label);}
         }
         avg.setText(days==0?"—":fmt(Math.round((double)sum/days)));total.setText(days==0?"—":fmt(sum));
-        if(StepService.find(this)==null){tracking.setText("No compatible hardware step sensor.");trackingButton.setText("Unavailable");trackingButton.setEnabled(false);}
-        else if(StepService.running&&StepStore.enabled(this)){tracking.setText("Counting steps · even with screen off");trackingButton.setText("Pause tracking");trackingButton.setEnabled(true);}
+        if(StepService.find(this)==null){tracking.setText("No compatible motion or step sensor.");trackingButton.setText("Unavailable");trackingButton.setEnabled(false);}
+        else if(StepService.running&&StepStore.enabled(this)){tracking.setText(StepService.source+(StepService.waiting?" · waiting for steps":" · tracking active")+(StepService.source.startsWith("Motion")?"\nUses more battery":""));trackingButton.setText("Pause tracking");trackingButton.setEnabled(true);}
         else{tracking.setText(!StepService.error.isEmpty()?StepService.error:StepStore.enabled(this)?"Tracking interrupted. Tap to resume.":"Start tracking to count steps on this phone.");trackingButton.setText(StepStore.enabled(this)?"Resume tracking":"Start tracking");trackingButton.setEnabled(true);}
         trackingButton.setAlpha(trackingButton.isEnabled()?1f:.45f);
     }
