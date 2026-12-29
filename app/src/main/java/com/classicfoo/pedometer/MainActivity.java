@@ -49,6 +49,8 @@ public final class MainActivity extends Activity {
         LinearLayout root=col();root.setPadding(dp(24),dp(20),dp(24),dp(24));scroll.addView(root,new ScrollView.LayoutParams(-1,-2));
         if(Build.VERSION.SDK_INT>=35)scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(safe.left,safe.top,safe.right,safe.bottom);return insets;});
         LinearLayout header=row();weight(header,text("Pedometer",30,INK,true));addIcon(header,icon(R.drawable.ic_settings,"Edit daily step goal",this::editGoal));root.addView(header);
+        space(root,12);tracking=text("",13,MUTED,false);tracking.setGravity(Gravity.CENTER);root.addView(tracking);space(root,8);
+        trackingButton=new Button(this);trackingButton.setAllCaps(false);trackingButton.setTextColor(0xffffffff);trackingButton.setTextSize(15);trackingButton.setBackground(background(INK,0,28));trackingButton.setStateListAnimator(null);trackingButton.setMinHeight(dp(52));trackingButton.setOnClickListener(v->toggleTracking());root.addView(trackingButton,new LinearLayout.LayoutParams(-1,dp(52)));
         space(root,20);LinearLayout nav=row();prev=icon(R.drawable.ic_chevron_left,"Previous day",()->{selected=selected.minusDays(1);refresh();});
         next=icon(R.drawable.ic_chevron_right,"Next day",()->{selected=selected.plusDays(1);refresh();});
         addIcon(nav,prev);date=text("",16,INK,true);date.setGravity(Gravity.CENTER);weight(nav,date);addIcon(nav,next);root.addView(nav);
@@ -61,8 +63,6 @@ public final class MainActivity extends Activity {
         divider(root);
         LinearLayout metrics=row();LinearLayout a=col(),t=col();avg=metric();total=metric();a.addView(avg);a.addView(text("Daily average",13,MUTED,false));t.addView(total);t.addView(text("Last 7 days",13,MUTED,false));weight(metrics,a);
         View sep=new View(this);sep.setBackgroundColor(LINE);LinearLayout.LayoutParams sepP=new LinearLayout.LayoutParams(dp(1),dp(52));sepP.leftMargin=dp(14);sepP.rightMargin=dp(14);metrics.addView(sep,sepP);weight(metrics,t);root.addView(metrics);
-        divider(root);tracking=text("",13,MUTED,false);tracking.setGravity(Gravity.CENTER);root.addView(tracking);space(root,8);
-        trackingButton=new Button(this);trackingButton.setAllCaps(false);trackingButton.setTextColor(0xffffffff);trackingButton.setTextSize(15);trackingButton.setBackground(background(INK,0,28));trackingButton.setStateListAnimator(null);trackingButton.setMinHeight(dp(52));trackingButton.setOnClickListener(v->toggleTracking());root.addView(trackingButton,new LinearLayout.LayoutParams(-1,dp(52)));
         TextView privacy=text("Steps stay on this device.",12,MUTED,false);privacy.setGravity(Gravity.CENTER);space(root,10);root.addView(privacy);
         setContentView(scroll);refresh();
     }

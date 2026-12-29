@@ -27,7 +27,7 @@ final public class StepService extends Service implements SensorEventListener {
     private long notified=-1;
     private java.time.LocalDate lastDay;
     static boolean allowed(Context c){return c.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED;}
-    static Sensor find(Context c){SensorManager sm=c.getSystemService(SensorManager.class);if(sm==null)return null;Sensor s=sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);if(s==null)s=sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);return s!=null?s:sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);}
+    static Sensor find(Context c){SensorManager sm=c.getSystemService(SensorManager.class);if(sm==null)return null;Sensor s=sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);if(s==null)s=sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);return s!=null?s:sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);}
     static boolean start(Context c){try{c.startForegroundService(new Intent(c,StepService.class));return true;}catch(RuntimeException e){error="Tracking couldn't start. Open the app and try again.";return false;}}
     static void pause(Context c){StepStore.setEnabled(c,false);c.stopService(new Intent(c,StepService.class));}
     @Override public IBinder onBind(Intent i){return null;}
@@ -49,13 +49,13 @@ final public class StepService extends Service implements SensorEventListener {
             error="";running=true;nativeEvents=0;lastStepMs=0;waiting=true;pendingMotion=0;pendingDays.clear();firstMotionNs=0;motionSteps.reset();
             StepStore.ensure(this,StepStore.today());
             motion=manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-            // Prefer instantaneous hardware step events. Fall back to the cumulative sensor.
+            // Prefer the accurate low-power cumulative hardware counter.
             Sensor detector=manager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
             Sensor counter=manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
-            if(detector!=null&&manager.registerListener(this,detector,SensorManager.SENSOR_DELAY_NORMAL,0)){
-                sensor=detector;source="Hardware step detector";
-            }else if(counter!=null&&manager.registerListener(this,counter,SensorManager.SENSOR_DELAY_NORMAL,0)){
+            if(counter!=null&&manager.registerListener(this,counter,SensorManager.SENSOR_DELAY_NORMAL,0)){
                 sensor=counter;source="Hardware step counter";
+            }else if(detector!=null&&manager.registerListener(this,detector,SensorManager.SENSOR_DELAY_NORMAL,0)){
+                sensor=detector;source="Hardware step detector";
             }else{
                 sensor=null;
                 if(!startMotion())throw new IllegalStateException("No working sensor");
@@ -99,7 +99,7 @@ final public class StepService extends Service implements SensorEventListener {
             if(firstMotionNs==0)firstMotionNs=e.timestamp;
             pendingMotion+=n;pendingDays.merge(day,n,Integer::sum);
             // If the hardware never reports a step despite sustained walking, switch once.
-            if(pendingMotion>=15&&e.timestamp-firstMotionNs>=12_000_000_000L&&waiting){
+            if(pendingMotion>=25&&e.timestamp-firstMotionNs>=25_000_000_000L&&waiting){
                 if(startMotion()){
                     for(java.util.Map.Entry<java.time.LocalDate,Integer> entry:pendingDays.entrySet())StepStore.recordSteps(this,entry.getKey(),entry.getValue());
                     pendingMotion=0;pendingDays.clear();receivedStep();
