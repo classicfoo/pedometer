@@ -26,17 +26,20 @@ final public class StepService extends Service implements SensorEventListener {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private long notified=-1;
     private java.time.LocalDate lastDay;
+    private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener=(prefs,key)->{
+        if("showOnLockScreen".equals(key)&&running)getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());
+    };
     static boolean allowed(Context c){return c.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED;}
     static Sensor find(Context c){SensorManager sm=c.getSystemService(SensorManager.class);if(sm==null)return null;Sensor s=sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);if(s==null)s=sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);return s!=null?s:sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);}
     static boolean start(Context c){try{c.startForegroundService(new Intent(c,StepService.class));return true;}catch(RuntimeException e){error="Tracking couldn't start. Open the app and try again.";return false;}}
     static void pause(Context c){StepStore.setEnabled(c,false);c.stopService(new Intent(c,StepService.class));}
     @Override public IBinder onBind(Intent i){return null;}
-    @Override public void onCreate(){super.onCreate();manager=getSystemService(SensorManager.class);NotificationChannel channel=new NotificationChannel(CHANNEL,"Step tracking",NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);channel.enableVibration(false);getSystemService(NotificationManager.class).createNotificationChannel(channel);}
+    @Override public void onCreate(){super.onCreate();manager=getSystemService(SensorManager.class);StepStore.prefs(this).registerOnSharedPreferenceChangeListener(settingsListener);NotificationChannel channel=new NotificationChannel(CHANNEL,"Step tracking",NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);channel.enableVibration(false);getSystemService(NotificationManager.class).createNotificationChannel(channel);}
     private Notification notification(){
         Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent show=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,StepService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle("Pedometer · "+NumberFormat.getIntegerInstance().format(StepStore.count(this,StepStore.today()))+" steps").setContentText("Counting steps on this phone").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(show).addAction(new Notification.Action.Builder(null,"Pause",stop).build()).build();
+        return new Notification.Builder(this,CHANNEL).setVisibility(StepStore.showOnLockScreen(this)?Notification.VISIBILITY_PUBLIC:Notification.VISIBILITY_SECRET).setSmallIcon(R.drawable.ic_notification).setContentTitle("Pedometer · "+NumberFormat.getIntegerInstance().format(StepStore.count(this,StepStore.today()))+" steps").setContentText("Counting steps on this phone").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(show).addAction(new Notification.Action.Builder(null,"Pause",stop).build()).build();
     }
     @Override public int onStartCommand(Intent i,int flags,int startId){
         if(i!=null&&STOP.equals(i.getAction())){StepStore.setEnabled(this,false);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}
@@ -108,5 +111,5 @@ final public class StepService extends Service implements SensorEventListener {
         }
     }
     @Override public void onAccuracyChanged(Sensor s,int accuracy){}
-    @Override public void onDestroy(){running=false;waiting=false;if(motionLock!=null&&motionLock.isHeld())motionLock.release();if(manager!=null)manager.unregisterListener(this);handler.removeCallbacksAndMessages(null);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){running=false;waiting=false;StepStore.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener);if(motionLock!=null&&motionLock.isHeld())motionLock.release();if(manager!=null)manager.unregisterListener(this);handler.removeCallbacksAndMessages(null);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

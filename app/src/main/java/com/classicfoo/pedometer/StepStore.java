@@ -14,6 +14,8 @@ final class StepStore {
     static boolean enabled(Context c){return prefs(c).getBoolean("enabled",false);}
     static long count(Context c,LocalDate d){return prefs(c).getLong("day."+d,0);}
     static boolean has(Context c,LocalDate d){return prefs(c).contains("day."+d);}
+    static boolean showOnLockScreen(Context c){return prefs(c).getBoolean("showOnLockScreen",false);}
+    static void showOnLockScreen(Context c,boolean show){prefs(c).edit().putBoolean("showOnLockScreen",show).apply();}
     static int goal(Context c){return prefs(c).getInt("goal",8000);}
     static void goal(Context c,int v){prefs(c).edit().putInt("goal",v).apply();}
     static void setEnabled(Context c,boolean on){SharedPreferences.Editor e=prefs(c).edit().putBoolean("enabled",on);e.remove("raw").remove("rawBoot");e.apply();}

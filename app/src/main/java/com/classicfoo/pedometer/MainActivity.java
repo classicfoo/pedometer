@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout root=col();root.setPadding(dp(24),dp(20),dp(24),dp(24));scroll.addView(root,new ScrollView.LayoutParams(-1,-2));
         if(Build.VERSION.SDK_INT>=35)scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(safe.left,safe.top,safe.right,safe.bottom);return insets;});
-        LinearLayout header=row();weight(header,text("Pedometer",30,INK,true));addIcon(header,icon(R.drawable.ic_settings,"Edit daily step goal",this::editGoal));root.addView(header);
+        LinearLayout header=row();weight(header,text("Pedometer",30,INK,true));addIcon(header,icon(R.drawable.ic_settings,"Settings",this::editGoal));root.addView(header);
         space(root,12);tracking=text("",13,MUTED,false);tracking.setGravity(Gravity.CENTER);root.addView(tracking);space(root,8);
         trackingButton=new Button(this);trackingButton.setAllCaps(false);trackingButton.setTextColor(0xffffffff);trackingButton.setTextSize(15);trackingButton.setBackground(background(INK,0,28));trackingButton.setStateListAnimator(null);trackingButton.setMinHeight(dp(52));trackingButton.setOnClickListener(v->toggleTracking());root.addView(trackingButton,new LinearLayout.LayoutParams(-1,dp(52)));
         space(root,20);LinearLayout nav=row();prev=icon(R.drawable.ic_chevron_left,"Previous day",()->{selected=selected.minusDays(1);refresh();});
@@ -86,9 +86,14 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==20&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)enableTracking();else refresh();}
     private void editGoal(){
         EditText input=new EditText(this);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setText(String.valueOf(StepStore.goal(this)));input.setSelectAllOnFocus(true);input.setTextSize(24);
-        LinearLayout pad=col();pad.setPadding(dp(24),dp(10),dp(24),dp(6));pad.addView(input);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Daily step goal").setView(pad).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{int n=Integer.parseInt(input.getText().toString());if(n<500||n>100000)throw new IllegalArgumentException();StepStore.goal(this,n);dialog.dismiss();refresh();}catch(Exception ex){input.setError("Enter 500–100,000 steps");}}));dialog.show();
+        LinearLayout pad=col();pad.setPadding(dp(24),dp(10),dp(24),dp(6));
+        pad.addView(text("Daily step goal",14,INK,true));pad.addView(input);
+        space(pad,20);
+        Switch lock=new Switch(this);lock.setText("Show steps on lock screen");lock.setTextColor(INK);lock.setTextSize(15);lock.setChecked(StepStore.showOnLockScreen(this));
+        pad.addView(lock,new LinearLayout.LayoutParams(-1,dp(52)));
+        pad.addView(text("When off, the tracking notification stays hidden on the secure lock screen. Android notification settings also apply.",12,MUTED,false));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Settings").setView(pad).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{int n=Integer.parseInt(input.getText().toString());if(n<500||n>100000)throw new IllegalArgumentException();StepStore.goal(this,n);StepStore.showOnLockScreen(this,lock.isChecked());dialog.dismiss();refresh();}catch(Exception ex){input.setError("Enter 500–100,000 steps");}}));dialog.show();
     }
     private void select(LocalDate d){selected=d;refresh();}
     private String fmt(long n){return number.format(n);}
