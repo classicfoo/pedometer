@@ -68,8 +68,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/step-tests"
           javac -d "$RUNNER_TEMP/step-tests" app/src/main/java/com/classicfoo/pedometer/StepMath.java tests/StepMathTest.java
           java -cp "$RUNNER_TEMP/step-tests" com.classicfoo.pedometer.StepMathTest
-          javac -d "$RUNNER_TEMP/step-tests" app/src/main/java/com/classicfoo/pedometer/MotionSteps.java tests/MotionStepsTest.java
-          java -cp "$RUNNER_TEMP/step-tests" com.classicfoo.pedometer.MotionStepsTest
 
       - name: Build debug APK
         run: ./gradlew --no-daemon -Dorg.gradle.jvmargs='-Xmx1024m -XX:MaxMetaspaceSize=384m' :app:assembleDebug

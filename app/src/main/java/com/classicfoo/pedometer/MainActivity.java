@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout root=col();root.setPadding(dp(24),dp(20),dp(24),dp(24));scroll.addView(root,new ScrollView.LayoutParams(-1,-2));
         if(Build.VERSION.SDK_INT>=35)scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(safe.left,safe.top,safe.right,safe.bottom);return insets;});
-        LinearLayout header=row();weight(header,text("Pedometer",30,INK,true));addIcon(header,icon(R.drawable.ic_settings,"Settings",this::editGoal));root.addView(header);
+        LinearLayout header=row();weight(header,text("Pedometer",30,INK,true));addIcon(header,icon(R.drawable.ic_settings,"Edit daily step goal",this::editGoal));root.addView(header);
         space(root,20);LinearLayout nav=row();prev=icon(R.drawable.ic_chevron_left,"Previous day",()->{selected=selected.minusDays(1);refresh();});
         next=icon(R.drawable.ic_chevron_right,"Next day",()->{selected=selected.plusDays(1);refresh();});
         addIcon(nav,prev);date=text("",16,INK,true);date.setGravity(Gravity.CENTER);weight(nav,date);addIcon(nav,next);root.addView(nav);
@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
         LinearLayout title=row();weight(title,text("Last 7 days",17,INK,true));title.addView(text("Tap a day",13,MUTED,false));root.addView(title);
         space(root,12);chart=new Chart();root.addView(chart,new LinearLayout.LayoutParams(-1,dp(118)));
         weekdays=row();root.addView(weekdays,new LinearLayout.LayoutParams(-1,-2));
-        TextView guide=text("Dashed line = daily goal · history begins when tracking starts",12,MUTED,false);guide.setGravity(Gravity.CENTER);root.addView(guide);
+        TextView guide=text("Dashed line = daily goal",12,MUTED,false);guide.setGravity(Gravity.CENTER);root.addView(guide);
         divider(root);
         LinearLayout metrics=row();LinearLayout a=col(),t=col();avg=metric();total=metric();a.addView(avg);a.addView(text("Daily average",13,MUTED,false));t.addView(total);t.addView(text("Last 7 days",13,MUTED,false));weight(metrics,a);
         View sep=new View(this);sep.setBackgroundColor(LINE);LinearLayout.LayoutParams sepP=new LinearLayout.LayoutParams(dp(1),dp(52));sepP.leftMargin=dp(14);sepP.rightMargin=dp(14);metrics.addView(sep,sepP);weight(metrics,t);root.addView(metrics);
@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("date",selected.toString());}
     private void toggleTracking(){
         if(StepStore.enabled(this)&&StepService.running){StepService.pause(this);refresh();return;}
-        if(StepService.find(this)==null){Toast.makeText(this,"No compatible motion or step sensor",Toast.LENGTH_LONG).show();return;}
+        if(StepService.find(this)==null){Toast.makeText(this,"No compatible hardware step sensor",Toast.LENGTH_LONG).show();return;}
         if(!StepService.allowed(this)){requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},20);return;}
         enableTracking();
     }
@@ -86,14 +86,9 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==20&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)enableTracking();else refresh();}
     private void editGoal(){
         EditText input=new EditText(this);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setText(String.valueOf(StepStore.goal(this)));input.setSelectAllOnFocus(true);input.setTextSize(24);
-        LinearLayout pad=col();pad.setPadding(dp(24),dp(10),dp(24),dp(6));
-        pad.addView(text("Daily step goal",14,INK,true));pad.addView(input);
-        space(pad,20);
-        Switch lock=new Switch(this);lock.setText("Show steps on lock screen");lock.setTextColor(INK);lock.setTextSize(15);lock.setChecked(StepStore.showOnLockScreen(this));
-        pad.addView(lock,new LinearLayout.LayoutParams(-1,dp(52)));
-        pad.addView(text("When off, the tracking notification stays hidden on the secure lock screen. Android notification settings also apply.",12,MUTED,false));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Settings").setView(pad).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{int n=Integer.parseInt(input.getText().toString());if(n<500||n>100000)throw new IllegalArgumentException();StepStore.goal(this,n);StepStore.showOnLockScreen(this,lock.isChecked());dialog.dismiss();refresh();}catch(Exception ex){input.setError("Enter 500–100,000 steps");}}));dialog.show();
+        LinearLayout pad=col();pad.setPadding(dp(24),dp(10),dp(24),dp(6));pad.addView(input);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Daily step goal").setView(pad).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{try{int n=Integer.parseInt(input.getText().toString());if(n<500||n>100000)throw new IllegalArgumentException();StepStore.goal(this,n);dialog.dismiss();refresh();}catch(Exception ex){input.setError("Enter 500–100,000 steps");}}));dialog.show();
     }
     private void select(LocalDate d){selected=d;refresh();}
     private String fmt(long n){return number.format(n);}
@@ -109,11 +104,11 @@ public final class MainActivity extends Activity {
         StringBuilder key=new StringBuilder(now.toString()).append('/').append(selected).append('/').append(goal);
         for(int i=0;i<7;i++){LocalDate d=earliest.plusDays(i);values[i]=StepStore.count(this,d);known[i]=StepStore.has(this,d);if(known[i]){days++;sum+=values[i];}if(selected.equals(d))selectedIndex=i;key.append('/').append(values[i]).append(known[i]);}
         if(!key.toString().equals(lastWeek)){lastWeek=key.toString();chart.setValues(values,known,goal,selectedIndex);weekdays.removeAllViews();
-            for(int i=0;i<7;i++){LocalDate d=earliest.plusDays(i);TextView label=text(d.format(shortFormat)+"\n"+(known[i]?fmt(values[i]):"—"),12,i==selectedIndex?INK:MUTED,i==selectedIndex);label.setGravity(Gravity.CENTER);label.setContentDescription(d.format(dayFormat)+", "+(known[i]?fmt(values[i])+" steps":"no record"));label.setOnClickListener(v->select(d));label.setFocusable(true);label.setMinHeight(dp(44));weight(weekdays,label);}
+            for(int i=0;i<7;i++){LocalDate d=earliest.plusDays(i);TextView label=text(d.format(shortFormat),12,i==selectedIndex?INK:MUTED,i==selectedIndex);label.setGravity(Gravity.CENTER);label.setContentDescription(d.format(dayFormat)+", "+(known[i]?fmt(values[i])+" steps":"no record"));label.setOnClickListener(v->select(d));label.setFocusable(true);label.setMinHeight(dp(44));weight(weekdays,label);}
         }
         avg.setText(days==0?"—":fmt(Math.round((double)sum/days)));total.setText(days==0?"—":fmt(sum));
-        if(StepService.find(this)==null){tracking.setText("No compatible motion or step sensor.");trackingButton.setText("Unavailable");trackingButton.setEnabled(false);}
-        else if(StepService.running&&StepStore.enabled(this)){tracking.setText(StepService.source+(StepService.waiting?" · waiting for steps":" · tracking active")+(StepService.source.startsWith("Motion")?"\nUses more battery":""));trackingButton.setText("Pause tracking");trackingButton.setEnabled(true);}
+        if(StepService.find(this)==null){tracking.setText("No compatible hardware step sensor.");trackingButton.setText("Unavailable");trackingButton.setEnabled(false);}
+        else if(StepService.running&&StepStore.enabled(this)){tracking.setText("Counting steps · even with screen off");trackingButton.setText("Pause tracking");trackingButton.setEnabled(true);}
         else{tracking.setText(!StepService.error.isEmpty()?StepService.error:StepStore.enabled(this)?"Tracking interrupted. Tap to resume.":"Start tracking to count steps on this phone.");trackingButton.setText(StepStore.enabled(this)?"Resume tracking":"Start tracking");trackingButton.setEnabled(true);}
         trackingButton.setAlpha(trackingButton.isEnabled()?1f:.45f);
     }
